@@ -5,7 +5,9 @@ A minimal i386 kernel written in C and assembly, booted by GRUB through Multiboo
 ## Layout
 
 - `arch/i386/` — boot code, linker script, GRUB config
-- `src/` — kernel entry, VGA driver, string lib
+- `src/` — kernel entry and terminal (screens, scrollback, cursor)
+- `src/drivers/` — VGA text mode and PS/2 keyboard (polling)
+- `src/lib/` — string functions and `printk`
 - `include/` — headers
 
 ## Dependencies
@@ -35,6 +37,19 @@ make run
 ```
 
 Boots the ISO in QEMU (`qemu-system-i386`).
+
+## Keys
+
+The keyboard uses a US QWERTY layout. QEMU sends key positions, so on an AZERTY Mac the key labelled `A` types `q`.
+
+| Keys | Action |
+|---|---|
+| `Alt+F1` … `Alt+F4` | show screen 1 to 4 |
+| `Alt+Left` / `Alt+Right` | previous / next screen |
+| `PageUp` / `PageDown` | scroll the history by a page |
+| `Shift+Up` / `Shift+Down` | scroll the history by a line |
+
+On a Mac, `Alt` is `Option`; `F1`, `PageUp` and `PageDown` may need `Fn`.
 
 ## Clean
 

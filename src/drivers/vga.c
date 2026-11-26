@@ -1,83 +1,79 @@
 #include "vga.h"
-#include "string.h"
+#include "io.h"
 
-#define VGA_WIDTH 80
-#define VGA_HEIGHT 25
 #define VGA_MEMORY 0xB8000
 
-static size_t terminal_row;
-static size_t terminal_column;
-static uint8_t terminal_color;
-static uint16_t *const terminal_buffer = (uint16_t *)VGA_MEMORY;
+/*
+ * CRT controller: write a register number to the index port, then the
+ * register's value to the data port.
+ */
+#define CRTC_INDEX        0x3D4
+#define CRTC_DATA         0x3D5
+#define CRTC_CURSOR_START 0x0A /* bit 5 hides the cursor, bits 0-4: top scanline */
+#define CRTC_CURSOR_END   0x0B /* bits 0-4: bottom scanline */
+#define CRTC_CURSOR_HIGH  0x0E /* cursor cell index, high byte */
+#define CRTC_CURSOR_LOW   0x0F /* cursor cell index, low byte */
+#define CURSOR_HIDDEN     0x20
 
-static uint8_t vga_entry_color(enum vga_color fg, enum vga_color bg)
+/*
+ * Attribute controller: one port for both index and data, a flip-flop
+ * picks which. Reading the status port resets it to "index".
+ */
+#define AC_STATUS         0x3DA
+#define AC_WRITE          0x3C0
+#define AC_READ           0x3C1
+#define AC_KEEP_DISPLAY   0x20 /* with the index: clearing it blanks the screen */
+#define AC_MODE_CONTROL   0x10
+#define AC_MODE_BLINK     0x08 /* bit 7 of a color blinks instead of brightening the background */
+
+/* Underline cursor: the last two of the 16 scanlines of a character */
+#define CURSOR_TOP_SCANLINE    14
+#define CURSOR_BOTTOM_SCANLINE 15
+
+static volatile uint16_t *const vga_memory = (volatile uint16_t *)VGA_MEMORY;
+
+static void crtc_write(uint8_t reg, uint8_t value)
 {
-	return fg | bg << 4;
+	outb(CRTC_INDEX, reg);
+	outb(CRTC_DATA, value);
 }
 
-static uint16_t vga_entry(unsigned char uc, uint8_t color)
+void vga_enable_bright_backgrounds(void)
 {
-	return (uint16_t)uc | (uint16_t)color << 8;
+	uint8_t mode;
+
+	inb(AC_STATUS);
+	outb(AC_WRITE, AC_MODE_CONTROL | AC_KEEP_DISPLAY);
+	mode = inb(AC_READ);
+	outb(AC_WRITE, mode & ~AC_MODE_BLINK);
 }
 
-static void terminal_newline(void)
+void vga_put(size_t x, size_t y, uint16_t entry)
 {
-	terminal_column = 0;
-	if (++terminal_row == VGA_HEIGHT)
-		terminal_row = 0;
+	vga_memory[y * VGA_WIDTH + x] = entry;
 }
 
-void terminal_initialize(void)
+void vga_put_row(size_t y, const uint16_t *cells)
 {
-	terminal_row = 0;
-	terminal_column = 0;
-	terminal_color = vga_entry_color(VGA_COLOR_WHITE, VGA_COLOR_BLACK);
-	for (size_t i = 0; i < VGA_WIDTH * VGA_HEIGHT; i++)
-		terminal_buffer[i] = vga_entry(' ', terminal_color);
+	for (size_t x = 0; x < VGA_WIDTH; x++)
+		vga_memory[y * VGA_WIDTH + x] = cells[x];
 }
 
-void terminal_setcolor(enum vga_color fg, enum vga_color bg)
+void vga_cursor_show(void)
 {
-	terminal_color = vga_entry_color(fg, bg);
+	crtc_write(CRTC_CURSOR_START, CURSOR_TOP_SCANLINE);
+	crtc_write(CRTC_CURSOR_END, CURSOR_BOTTOM_SCANLINE);
 }
 
-uint8_t terminal_getrawcolor(void)
+void vga_cursor_hide(void)
 {
-	return terminal_color;
+	crtc_write(CRTC_CURSOR_START, CURSOR_HIDDEN);
 }
 
-void terminal_setrawcolor(uint8_t color)
+void vga_cursor_move(size_t x, size_t y)
 {
-	terminal_color = color;
-}
+	uint16_t cell = (uint16_t)(y * VGA_WIDTH + x);
 
-void terminal_putchar(char c)
-{
-	if (c == '\n')
-	{
-		terminal_newline();
-		return;
-	}
-	terminal_buffer[terminal_row * VGA_WIDTH + terminal_column] = vga_entry(c, terminal_color);
-	if (++terminal_column == VGA_WIDTH)
-		terminal_newline();
-}
-
-void terminal_write(const char *data, size_t size)
-{
-	for (size_t i = 0; i < size; i++)
-		terminal_putchar(data[i]);
-}
-
-void terminal_writestring(const char *data)
-{
-	terminal_write(data, strlen(data));
-}
-
-void terminal_writecoloredstring(const char *data, enum vga_color fg, enum vga_color bg)
-{
-	uint8_t prev_color = terminal_getrawcolor();
-	terminal_setcolor(fg, bg);
-	terminal_writestring(data);
-	terminal_setrawcolor(prev_color);
+	crtc_write(CRTC_CURSOR_LOW, (uint8_t)(cell & 0xFF));
+	crtc_write(CRTC_CURSOR_HIGH, (uint8_t)(cell >> 8));
 }

@@ -47,3 +47,22 @@ void *memcpy(void *dst, const void *src, size_t n)
 		d[i] = s[i];
 	return dst;
 }
+
+/* Like memcpy, but the two areas may overlap */
+void *memmove(void *dst, const void *src, size_t n)
+{
+	uint8_t *d = dst;
+	const uint8_t *s = src;
+
+	if (d < s)
+	{
+		for (size_t i = 0; i < n; i++)
+			d[i] = s[i];
+	}
+	else
+	{
+		for (size_t i = n; i > 0; i--)
+			d[i - 1] = s[i - 1];
+	}
+	return dst;
+}
