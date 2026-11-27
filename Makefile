@@ -13,7 +13,7 @@ ISO      = $(NAME).iso
 LINKER   = $(ARCH_DIR)/linker.ld
 GRUB_CFG = $(ARCH_DIR)/grub.cfg
 
-C_FILES  = kernel lib/string drivers/vga
+C_FILES  = kernel lib/string lib/printk drivers/vga
 S_FILES  = boot
 
 OBJS     = $(addprefix $(OBJ_DIR)/, $(addsuffix .o, $(S_FILES) $(C_FILES)))
