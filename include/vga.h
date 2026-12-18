@@ -3,6 +3,9 @@
 
 #include "types.h"
 
+#define VGA_WIDTH  80
+#define VGA_HEIGHT 25
+
 enum vga_color
 {
 	VGA_COLOR_BLACK = 0,
@@ -23,13 +26,27 @@ enum vga_color
 	VGA_COLOR_WHITE = 15,
 };
 
-void terminal_initialize(void);
-void terminal_setcolor(enum vga_color fg, enum vga_color bg);
-uint8_t terminal_getrawcolor(void);
-void terminal_setrawcolor(uint8_t color);
-void terminal_putchar(char c);
-void terminal_write(const char *data, size_t size);
-void terminal_writestring(const char *data);
-void terminal_writecoloredstring(const char *data, enum vga_color fg, enum vga_color bg);
+/* Color byte: foreground in the low nibble, background in the high one */
+static inline uint8_t vga_entry_color(enum vga_color fg, enum vga_color bg)
+{
+	return (uint8_t)(fg | bg << 4);
+}
+
+/* Cell of text memory: character in the low byte, color in the high one */
+static inline uint16_t vga_entry(unsigned char c, uint8_t color)
+{
+	return (uint16_t)c | (uint16_t)color << 8;
+}
+
+/* Background colors 8-15 are bright instead of blinking */
+void vga_enable_bright_backgrounds(void);
+
+void vga_put(size_t x, size_t y, uint16_t entry);
+void vga_put_row(size_t y, const uint16_t *cells);
+
+/* Hardware cursor, the blinking underline drawn by the VGA card */
+void vga_cursor_show(void);
+void vga_cursor_hide(void);
+void vga_cursor_move(size_t x, size_t y);
 
 #endif
