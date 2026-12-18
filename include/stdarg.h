@@ -1,7 +1,6 @@
 #ifndef STDARG_H
 #define STDARG_H
 
-/* -nostdinc hides the compiler's stdarg.h; its builtins are still there */
 typedef __builtin_va_list va_list;
 
 #define va_start(ap, last) __builtin_va_start(ap, last)

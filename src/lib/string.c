@@ -48,7 +48,6 @@ void *memcpy(void *dst, const void *src, size_t n)
 	return dst;
 }
 
-/* Like memcpy, but the two areas may overlap */
 void *memmove(void *dst, const void *src, size_t n)
 {
 	uint8_t *d = dst;

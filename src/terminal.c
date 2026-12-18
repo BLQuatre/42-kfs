@@ -1,27 +1,21 @@
 #include "terminal.h"
 #include "string.h"
 
-#define TERM_LINES 100 /* history of each screen, visible lines included */
+#define TERM_LINES 100
 #define TAB_WIDTH  4
 
-/*
- * A screen holds its text in `lines`, taller than the display. VGA memory
- * shows a VGA_HEIGHT-line window of it: the page holding the cursor, or an
- * older one when the user scrolled back.
- */
 struct screen
 {
 	uint16_t lines[TERM_LINES][VGA_WIDTH];
-	size_t row;        /* cursor line, index in lines[] */
+	size_t row;
 	size_t column;
 	uint8_t color;
-	size_t scrollback; /* how many lines the window sits above the cursor page */
+	size_t scrollback;
 };
 
 static struct screen screens[NB_SCREENS];
-static struct screen *term = &screens[0]; /* on display, receives all output */
+static struct screen *term = &screens[0];
 
-/* First line of the page that holds the cursor */
 static size_t page_top(const struct screen *s)
 {
 	if (s->row < VGA_HEIGHT)
@@ -48,7 +42,6 @@ static void update_cursor(void)
 {
 	if (term->scrollback > 0)
 	{
-		/* the cursor's line is below the window */
 		vga_cursor_hide();
 		return;
 	}
@@ -56,7 +49,6 @@ static void update_cursor(void)
 	vga_cursor_move(term->column, term->row - page_top(term));
 }
 
-/* Copy the window of the current screen into VGA memory */
 static void render(void)
 {
 	size_t top = page_top(term) - term->scrollback;
@@ -81,7 +73,6 @@ static void newline(void)
 	term->column = 0;
 	if (term->row + 1 == TERM_LINES)
 	{
-		/* history full: forget the oldest line */
 		memmove(term->lines[0], term->lines[1], sizeof(term->lines) - sizeof(term->lines[0]));
 		clear_line(term->lines[TERM_LINES - 1], term->color);
 		render();
@@ -90,7 +81,7 @@ static void newline(void)
 	old_top = page_top(term);
 	term->row++;
 	if (page_top(term) != old_top)
-		render(); /* the window follows the cursor: the screen scrolls */
+		render();
 }
 
 static void put_cell(char c)
@@ -151,7 +142,7 @@ size_t terminal_current(void)
 
 void terminal_scroll_up(size_t lines)
 {
-	size_t oldest = page_top(term); /* scrolling further would pass line 0 */
+	size_t oldest = page_top(term);
 
 	set_scrollback(term->scrollback + lines > oldest ? oldest : term->scrollback + lines);
 }
@@ -178,7 +169,6 @@ void terminal_setrawcolor(uint8_t color)
 
 void terminal_putchar(char c)
 {
-	/* new output always shows: leave the history */
 	set_scrollback(0);
 	if (c == '\n')
 		newline();

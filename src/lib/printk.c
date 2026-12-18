@@ -5,8 +5,8 @@
 
 struct format
 {
-	bool left_align; /* '-' flag */
-	bool zero_pad;   /* '0' flag, numbers only */
+	bool left_align;
+	bool zero_pad;
 	size_t width;
 };
 
@@ -23,7 +23,6 @@ static int emit_repeat(char c, size_t count)
 	return (int)count;
 }
 
-/* Print `len` chars of `s` in a field of f->width, padded with `pad` */
 static int emit_field(const char *s, size_t len, const struct format *f, char pad)
 {
 	size_t padding = f->width > len ? f->width - len : 0;
@@ -42,7 +41,7 @@ static int emit_number(uint32_t value, unsigned int base, bool upper, bool negat
 					   const struct format *f)
 {
 	const char *digits = upper ? "0123456789ABCDEF" : "0123456789abcdef";
-	char buf[11]; /* "-4294967295" */
+	char buf[11];
 	size_t start = sizeof(buf);
 	struct format rest;
 
@@ -60,7 +59,6 @@ static int emit_number(uint32_t value, unsigned int base, bool upper, bool negat
 	}
 	if (!negative)
 		return emit_field(buf + start, sizeof(buf) - start, f, '0');
-	/* the sign goes before the zeros: -0042, not 00-42 */
 	rest = *f;
 	if (rest.width > 0)
 		rest.width--;
@@ -142,7 +140,7 @@ int printk(const char *format, ...)
 		case '%':
 			count += emit('%');
 			break;
-		default: /* unknown conversion: print it as is */
+		default:
 			count += emit('%') + emit(*format);
 			break;
 		}

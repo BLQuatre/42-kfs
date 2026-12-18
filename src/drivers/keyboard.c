@@ -1,27 +1,24 @@
 #include "keyboard.h"
 #include "io.h"
 
-/* PS/2 controller (8042) */
 #define PS2_DATA               0x60
 #define PS2_STATUS             0x64
-#define PS2_STATUS_OUTPUT_FULL 0x01 /* a byte waits in PS2_DATA */
-#define PS2_STATUS_FROM_MOUSE  0x20 /* that byte comes from the mouse port */
+#define PS2_STATUS_OUTPUT_FULL 0x01
+#define PS2_STATUS_FROM_MOUSE  0x20
 
-/* Scancode set 1: the controller translates every keyboard to it */
-#define SC_RELEASED 0x80 /* break code = make code | 0x80 */
-#define SC_EXTENDED 0xE0 /* the next byte is an extended key */
-#define SC_PAUSE    0xE1 /* Pause sends E1 1D 45 E1 9D C5 and no break code */
-#define PAUSE_TAIL  5    /* bytes of the Pause sequence after E1 */
+#define SC_RELEASED 0x80
+#define SC_EXTENDED 0xE0
+#define SC_PAUSE    0xE1
+#define PAUSE_TAIL  5
 
-#define SC_LCTRL    0x1D /* E0 1D: right Ctrl */
+#define SC_LCTRL    0x1D
 #define SC_LSHIFT   0x2A
 #define SC_RSHIFT   0x36
-#define SC_LALT     0x38 /* E0 38: right Alt (AltGr) */
+#define SC_LALT     0x38
 #define SC_CAPSLOCK 0x3A
 
-#define KEYMAP_SIZE 0x59 /* make codes go up to F12, 0x58 */
+#define KEYMAP_SIZE 0x59
 
-/* One bit per physical modifier key: releasing one Shift keeps the other */
 #define HELD_LSHIFT (1 << 0)
 #define HELD_RSHIFT (1 << 1)
 #define HELD_LCTRL  (1 << 2)
@@ -32,10 +29,6 @@
 #define HELD_CTRL   (HELD_LCTRL | HELD_RCTRL)
 #define HELD_ALT    (HELD_LALT | HELD_RALT)
 
-/*
- * US QWERTY. A scancode names a key position, not a character: the layout
- * is entirely in these two tables.
- */
 static const uint16_t keymap[KEYMAP_SIZE] = {
 	[0x01] = KEY_ESCAPE,
 	[0x02] = '1', [0x03] = '2', [0x04] = '3', [0x05] = '4', [0x06] = '5',
@@ -53,14 +46,12 @@ static const uint16_t keymap[KEYMAP_SIZE] = {
 	[0x3B] = KEY_F1, [0x3C] = KEY_F2, [0x3D] = KEY_F3, [0x3E] = KEY_F4,
 	[0x3F] = KEY_F5, [0x40] = KEY_F6, [0x41] = KEY_F7, [0x42] = KEY_F8,
 	[0x43] = KEY_F9, [0x44] = KEY_F10, [0x57] = KEY_F11, [0x58] = KEY_F12,
-	/* keypad, read as if Num Lock were on */
 	[0x47] = '7', [0x48] = '8', [0x49] = '9', [0x4A] = '-',
 	[0x4B] = '4', [0x4C] = '5', [0x4D] = '6', [0x4E] = '+',
 	[0x4F] = '1', [0x50] = '2', [0x51] = '3', [0x52] = '0', [0x53] = '.',
-	[0x56] = '\\', /* extra key next to left Shift on 102-key keyboards */
+	[0x56] = '\\',
 };
 
-/* Only the keys Shift changes; letters are handled with Caps Lock */
 static const uint16_t keymap_shift[KEYMAP_SIZE] = {
 	[0x02] = '!', [0x03] = '@', [0x04] = '#', [0x05] = '$', [0x06] = '%',
 	[0x07] = '^', [0x08] = '&', [0x09] = '*', [0x0A] = '(', [0x0B] = ')',
@@ -69,18 +60,17 @@ static const uint16_t keymap_shift[KEYMAP_SIZE] = {
 	[0x33] = '<', [0x34] = '>', [0x35] = '?', [0x56] = '|',
 };
 
-static uint8_t held;       /* HELD_* */
+static uint8_t held;
 static bool caps_lock;
-static bool extended;      /* the previous byte was SC_EXTENDED */
-static uint8_t pause_skip; /* Pause bytes still to ignore */
+static bool extended;
+static uint8_t pause_skip;
 
-/* HELD_* bit of a modifier key, 0 for any other key */
 static uint8_t modifier_bit(uint8_t code, bool is_extended)
 {
 	switch (code)
 	{
 	case SC_LSHIFT:
-		return is_extended ? 0 : HELD_LSHIFT; /* E0 2A: fake Shift of Print Screen */
+		return is_extended ? 0 : HELD_LSHIFT;
 	case SC_RSHIFT:
 		return is_extended ? 0 : HELD_RSHIFT;
 	case SC_LCTRL:
@@ -126,8 +116,8 @@ static uint16_t translate_extended(uint8_t code)
 {
 	switch (code)
 	{
-	case 0x1C: return KEY_ENTER; /* keypad Enter */
-	case 0x35: return '/';       /* keypad / */
+	case 0x1C: return KEY_ENTER;
+	case 0x35: return '/';
 	case 0x47: return KEY_HOME;
 	case 0x48: return KEY_UP;
 	case 0x49: return KEY_PAGE_UP;
@@ -138,11 +128,10 @@ static uint16_t translate_extended(uint8_t code)
 	case 0x51: return KEY_PAGE_DOWN;
 	case 0x52: return KEY_INSERT;
 	case 0x53: return KEY_DELETE;
-	default:   return KEY_NONE;  /* Windows keys, Print Screen... */
+	default:   return KEY_NONE;
 	}
 }
 
-/* Feed one byte to the state machine; true when it completes a key press */
 static bool decode(uint8_t scancode, struct key_event *event)
 {
 	bool is_extended = extended;
@@ -208,7 +197,6 @@ bool keyboard_poll(struct key_event *event)
 
 		if (!(status & PS2_STATUS_OUTPUT_FULL))
 			return false;
-		/* reading the data port empties the buffer: always read it */
 		scancode = inb(PS2_DATA);
 		if (status & PS2_STATUS_FROM_MOUSE)
 			continue;

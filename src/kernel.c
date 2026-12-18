@@ -5,7 +5,6 @@
 #define PROMPT "kfs$ "
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
-/* One prompt color per screen, so that a switch shows at a glance */
 static const enum vga_color prompt_colors[] = {
 	VGA_COLOR_LIGHT_GREEN,
 	VGA_COLOR_LIGHT_CYAN,
@@ -13,7 +12,6 @@ static const enum vga_color prompt_colors[] = {
 	VGA_COLOR_LIGHT_BROWN,
 };
 
-/* Characters typed after the prompt; Backspace stops there */
 static size_t input_length[NB_SCREENS];
 
 static void print_prompt(void)
@@ -41,7 +39,6 @@ static void print_welcome(size_t screen)
 	print_prompt();
 }
 
-/* Screen and scroll shortcuts; true when the key was one of them */
 static bool handle_shortcut(const struct key_event *ev)
 {
 	size_t current = terminal_current();
@@ -71,13 +68,12 @@ static bool handle_shortcut(const struct key_event *ev)
 	return true;
 }
 
-/* Echo the key on the current screen */
 static void handle_input(const struct key_event *ev)
 {
 	size_t *length = &input_length[terminal_current()];
 
 	if (ev->mods & (KBD_MOD_CTRL | KBD_MOD_ALT))
-		return; /* no other Ctrl or Alt combination is bound */
+		return;
 	if (ev->key == KEY_ENTER)
 	{
 		terminal_putchar('\n');
@@ -101,7 +97,6 @@ static void handle_input(const struct key_event *ev)
 void kernel_bonus(void)
 {
 	keyboard_init();
-	/* last screen first, so that screen 1 is on display at the end */
 	for (size_t screen = NB_SCREENS; screen-- > 0;)
 		print_welcome(screen);
 	for (;;)
